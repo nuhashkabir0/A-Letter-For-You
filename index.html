@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A letter for you</title>
+<meta name="claude:search" content="An animated love letter: an envelope woven from “I love you” in many languages opens, shows your own message, and dissolves into a rosebud that blooms, built from “I love you” in 50 languages. Dark, romantic digital greeting card.">
+<style>
+html,body{margin:0;height:100%;background:#000;color:#f6e9e4;font-family:Georgia,serif;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{display:flex;flex-direction:column;align-items:center;gap:8px}
+canvas{flex:1;min-height:0;max-width:100%;aspect-ratio:9/14;touch-action:manipulation;cursor:pointer}
+#musicToggle{position:fixed;top:calc(env(safe-area-inset-top,8px) + 12px);right:12px;z-index:5;
+background:rgba(25,8,15,.82);color:#ffd6df;border:1px solid rgba(255,190,205,.55);
+border-radius:24px;padding:9px 13px;font:14px Georgia,serif;backdrop-filter:blur(8px);cursor:pointer}
+#musicToggle:focus-visible{outline:2px solid #ffd6df;outline-offset:3px}
+</style></head><body>
+<audio id="bgMusic" src="reflection.mp3" preload="auto"></audio>
+<button id="musicToggle" type="button" aria-label="Pause music">♫ Music: on</button>
+<canvas id="c" width="720" height="1120" aria-label="Love letter animation. Tap to open."></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const bgMusic=document.getElementById('bgMusic');
+const musicToggle=document.getElementById('musicToggle');
+let musicStarted=false,fadeFrame=0;
+function startMusic(){
+  if(musicStarted) return;
+  musicStarted=true;
+  bgMusic.volume=0;
+  bgMusic.currentTime=0;
+  const p=bgMusic.play();
+  if(p && p.catch) p.catch(()=>{ musicStarted=false; musicToggle.textContent='♫ Play music'; });
+  const t0=performance.now();
+  function fade(t){
+    if(bgMusic.paused) return;
+    const k=Math.min(1,(t-t0)/4000);
+    bgMusic.volume=.72*k;
+    if(k<1) fadeFrame=requestAnimationFrame(fade);
+  }
+  fadeFrame=requestAnimationFrame(fade);
+}
+musicToggle.addEventListener('click',()=>{
+  if(bgMusic.paused){
+    if(!musicStarted){startMusic();return;}
+    bgMusic.play().then(()=>{musicToggle.textContent='♫ Music: on';}).catch(()=>{});
+  }else{
+    bgMusic.pause();cancelAnimationFrame(fadeFrame);musicToggle.textContent='♫ Music: off';
+  }
+});
+bgMusic.addEventListener('play',()=>{musicToggle.textContent='♫ Music: on';});
+bgMusic.addEventListener('pause',()=>{musicToggle.textContent='♫ Music: off';});
+const message='Dear Mrinmoyee, If I could give you one thing then I would let you see yourself using my eyes or feel love using my heartbeat. This soul yearns for you and you only,\nMa Cherie🩷.';
+const words=['I love you','আমি তোমাকে ভালোবাসি','Je t’aime','Te amo','Ich liebe dich','Ti amo','愛してる','사랑해','我爱你','أحبك','मैं तुमसे प्यार करता हूँ','Я тебя люблю','Seni seviyorum','Σ’ αγαπώ','Aku cinta kamu','ฉันรักคุณ'];
+const mk=(w,h)=>{const o=document.createElement('canvas');o.width=w;o.height=h;return o};
+function woven(shade){const o=mk(560,360),g=o.getContext('2d');g.fillStyle=shade;g.fillRect(0,0,560,360);g.font='13px Georgia,serif';let n=0;
+for(let y=12;y<372;y+=14)for(let px=-(y*7%90);px<560;){const w=words[n++%words.length];g.fillStyle=['#f1d9cf','#d9a5a9','#bd8791'][n%3];g.fillText(w,px,y);px+=g.measureText(w).width+9}return o}
+const back=woven('#2a101a'),front=woven('#47202d');
+const rnd=(a,b)=>a+Math.random()*(b-a),clamp=v=>Math.max(0,Math.min(1,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v)};
+const petals=Array.from({length:90},()=>({x:rnd(0,720),y:rnd(0,1120),r:rnd(1,4),s:rnd(8,35)}));
+let start=null,hold=10,reading=false,z=0;
+const OPENED=3.6,RESUME=5.4;
+function heart(px,py,s,split){for(const d of [-1,1]){x.save();x.translate(px+d*split*40,py+split*split*90);x.rotate(d*split*.5);x.beginPath();x.moveTo(0,-s*.35);x.bezierCurveTo(d*s*.5,-s,d*s*1.2,-s*.1,0,s*.75);x.closePath();x.fillStyle='#b31238';x.fill();x.restore()}}
+function paper(){const o=mk(440,300),g=o.getContext('2d');g.fillStyle='#f7ecdf';g.fillRect(0,0,440,300);g.strokeStyle='#c9929a';g.lineWidth=2;g.strokeRect(12,12,416,276);g.fillStyle='#3b1420';g.textAlign='center';
+let size=30,lines;do{g.font=`italic ${size}px Georgia,serif`;lines=[];for(const para of message.split('\n')){let l='';for(let ch of para.split(/(\s+)/)){if(g.measureText(l+ch).width>390&&l.trim()){lines.push(l.trim());l=''}l+=ch}lines.push(l.trim())}size-=2}while(size>12&&(lines.length*size*1.45>260||lines.some(l=>g.measureText(l).width>400)));
+size+=2;lines.forEach((l,i)=>g.fillText(l,220,150+(i-(lines.length-1)/2)*size*1.45+size/3));return o}
+let note=paper();
+function envelope(T,a){x.globalAlpha=a;const L=80,Y=520,W=560,H=360,open=ease((T-1)/1),rise=ease((T-2)/1.6);
+x.drawImage(back,L,Y);
+const flap=()=>{x.save();x.beginPath();x.moveTo(L,Y);x.lineTo(L+W/2,Y+210*(1-2*open));x.lineTo(L+W,Y);x.closePath();x.clip();x.drawImage(front,L,Y-(open>.5?210:0));x.strokeStyle='#e7b9b6';x.lineWidth=5;x.stroke();x.restore()};
+if(open>.5)flap();
+if(T>2&&T<6.2&&!(reading&&z>0))x.drawImage(note,140,Y+30-rise*350);
+x.save();x.beginPath();x.moveTo(L,Y);x.lineTo(L+W/2,Y+190);x.lineTo(L+W,Y);x.lineTo(L+W,Y+H);x.lineTo(L,Y+H);x.closePath();x.clip();x.drawImage(front,L,Y);x.restore();
+x.strokeStyle='#e7b9b6';x.lineWidth=2;x.beginPath();x.moveTo(L,Y+H);x.lineTo(L+W/2,Y+190);x.lineTo(L+W,Y+H);x.moveTo(L,Y);x.lineTo(L+W/2,Y+190);x.lineTo(L+W,Y);x.stroke();
+if(open<=.5)flap();
+x.globalAlpha=a*(1-ease((T-.9)/.8));heart(360,Y+205-open*40,60,ease((T-.4)/.9));x.globalAlpha=1}
+function readLetter(h,now){x.globalAlpha=z*.82;x.fillStyle='#000';x.fillRect(0,0,720,1120);x.globalAlpha=1;
+const w=440*(1+.55*z),ht=300*(1+.55*z),cy=350+170*z;
+x.save();x.shadowColor=`rgba(255,120,150,${z*(.55+.2*Math.sin(now/700))})`;x.shadowBlur=60;x.drawImage(note,360-w/2,cy-ht/2,w,ht);x.restore();
+for(let i=0;i<14;i++){const u=(h*.09+i*.137)%1;x.globalAlpha=z*Math.sin(u*Math.PI)*.8;heart(50+(i*197)%620+Math.sin(u*7+i)*20,1080-u*1000,9+i%4*4,0)}
+x.globalAlpha=z;x.textAlign='center';x.fillStyle='#f6e9e4';x.font='italic 24px Georgia,serif';if(h>2.5)x.fillText('Take your time. Tap when you’re ready.',360,900);x.globalAlpha=1}
+const love='I love you|আমি তোমাকে ভালোবাসি|أحبك|Je t’aime|Te quiero|Eu te amo|Ich liebe dich|Ti amo|愛してる|사랑해|我爱你|मैं तुमसे प्यार करता हूँ|میں تم سے محبت کرتا ہوں|Seni seviyorum|Я тебя люблю|Σ’ αγαπώ|Ik hou van jou|Jag älskar dig|Jeg elsker deg|Jeg elsker dig|Minä rakastan sinua|Kocham cię|Miluji tě|Te iubesc|Szeretlek|ฉันรักคุณ|Anh yêu em|Aku cinta kamu|Saya cintakan awak|Mahal kita|دوستت دارم|אני אוהב אותך|Nakupenda|நான் உன்னை காதலிக்கிறேன்|నేను నిన్ను ప్రేమిస్తున్నాను|ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ|હું તને પ્રેમ કરું છું|म तिमीलाई माया गर्छु|Я тебе кохаю|Volim te|Волим те|Обичам те|Tá grá agam duit|Rwy’n dy garu di|Ego te amo|Ég elska þig|Ek is lief vir jou|እወድሃለሁ|မင်းကိုချစ်တယ်|Aš tave myliu'.split('|');
+const sprite=col=>love.map(w=>{const m=mk(1,1).getContext('2d');m.font='bold 18px Georgia,serif';const o=mk(Math.ceil(m.measureText(w).width)+6,26),g=o.getContext('2d');g.font=m.font;g.textBaseline='middle';g.shadowColor=col;g.shadowBlur=3;g.fillStyle=col;g.fillText(w,3,13);return o});
+const RC=['#8c0426','#d20a3c','#ff2452','#ff7896'],GC=['#067a37','#12bd52','#35f07a','#b4ff9a'],reds=RC.map(sprite),greens=GC.map(sprite);
+const mix=(a,b,k)=>a+(b-a)*k,CE=Math.cos(.5),SE=Math.sin(.5);
+const view=(X,Y,Z)=>[360+X,490-Y*CE+Z*SE,Z*CE+Y*SE];
+function petal(i,N){const t=i/(N-1),th=i*2.39996+.5,half=mix(2.5,.92,t**.6),R=18+192*t**1.15,H=345-165*t**1.05,roll=t<.35?0:56*(t-.35)/.65,j=Math.sin(i*7.3);
+return(u,v,o)=>{const q=v*(1-.2*u**4-.05*Math.exp(-u*u*40)+.025*Math.sin(u*9+i)),lip=clamp((q-.68)/.32)**2;
+const w=half*(.22+.78*Math.sin(Math.min(1,q*1.15)*1.5708)**.7),a=th+u*w+(1-o)*q*.7+j*.08;
+const open=10+R*Math.sin(q*1.5708)**.62*(1+(t<.5?.2*u:.06*u*u))+roll*lip*(1+.5*u*u)+6*Math.sin(u*4+i)*q;
+const bud=(30+62*t)*Math.sin(q*2.7+.12)+4;
+const y=mix((262-22*t)*q,H*q**(1.05+t*.75)-roll*.75*lip*(.5+u*u)+9*Math.sin(u*3.5+i*2)*q*q,o);
+const r=mix(bud,open,o);return view(r*Math.sin(a),y,r*Math.cos(a))}}
+function sepal(i){const th=i*1.2566+.2;return(u,v,o)=>{const r=mix(8+96*Math.sin(v*2.5),12+185*v,o),y=mix(215*v,26*Math.sin(v*3)-42*v*v,o),a=th+u*.2*(1-v)**.9*Math.min(1,.3+v*3);return view(r*Math.sin(a),y,r*Math.cos(a))}}
+function cloud(f,n,pal,cols,o){const P={f,pal,cols,pts:[],o:o||{}};
+for(let i=0;i<n;i++){const k=i%10;let u=rnd(-1,1),v=Math.sqrt(Math.random()),c=v>.68?2:v>.3?1:0,word=i%3===0;
+let rim=k<4;if(k<3){v=1-Math.random()**3*.025;c=k?2:3;word=false}
+else if(k===3){u=(i%20<10?1:-1)*(1-Math.random()**3*.03);v=Math.max(v,Math.random());c=2;word=false}
+P.pts.push({u,v,c,word,rim,id:(i*13+(i>>3))%love.length,dx:rnd(-260,260),dy:rnd(-300,360),d:Math.random()})}
+return P}
+const N=17,petals3=Array.from({length:N},(_,i)=>{const t=i/(N-1),P=cloud(petal(i,N),Math.round(260+520*t),reds,RC);P.petal=true;P.delay=(1-t)*.42;return P});
+const sepals=[0,1,2,3,4].map(i=>{const P=cloud(sepal(i),230,greens,GC);P.sep=true;return P});
+const bez=(a,b,c,t)=>(1-t)*(1-t)*a+2*(1-t)*t*b+t*t*c;
+const stemAt=s=>[bez(360,384,352,s),bez(488,690,905,s)];
+function line(a,c,b,width,n){const P=cloud((u,v)=>[bez(a[0],c[0],b[0],v)+u*width,bez(a[1],c[1],b[1],v),0],n,greens,GC);for(const p of P.pts){p.v=Math.random();p.u=rnd(-1,1);p.c=Math.abs(p.u)>.6?2:1;p.word=p.d<.25}return P}
+function leaf(a,b,wid,bend,n){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L;
+const f=(u,v)=>{const w=wid*Math.sin(Math.PI*v**.8)**.95*(1-.25*v*v)*(1+.07*((v*16)%1)),s=u*w+bend*Math.sin(Math.PI*v);return[a[0]+dx*v+nx*s,a[1]+dy*v+ny*s,0]};
+const P=cloud(f,n,greens,GC);P.pts.forEach((p,i)=>{p.v=Math.random();p.c=p.d<.5?0:1;p.word=i%3===0;const k=i%10;
+if(k<2){p.u=(k?1:-1)*(1-Math.random()*.04);p.c=2;p.word=false}
+else if(k===2){p.u=rnd(-.03,.03);p.c=3;p.word=false}
+else if(k===3){const s=(1+i%6)/8,e=Math.random();p.u=(i%20<10?1:-1)*e*.85;p.v=Math.min(.97,s+e*.17);p.c=3;p.word=false}});return P}
+const stalk=line(stemAt(0),[384,690],stemAt(1),7,1100);
+const stalks=[line([368,712],[305,668],[238,678],2.5,200)];
+const leaves=[leaf([240,678],[42,638],60,9,1500),leaf([250,672],[322,540],40,-7,750),leaf([338,688],[252,800],36,8,650)];
+function draw(g,P,o,alpha,F,born){
+if(alpha<=0)return;
+if(o!==null&&!P.sep&&born>0){g.setTransform(1,0,0,1,0,0);g.beginPath();for(let i=0;i<=40;i++){const u=i<=12?-1:i<=28?-1+(i-12)/8:1,v=i<=12?i/12:i<=28?1:(40-i)/12,p=P.f(u,v,o);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.globalAlpha=.84*born*alpha;g.fillStyle='#000';g.fill()}
+for(const p of P.pts){const k=ease((F-p.d*1.3)/1.5),q=P.f(p.u,p.v,o);let X=q[0],Y=q[1];if(k<1){X+=p.dx*(1-k);Y+=p.dy*(1-k)}
+const depth=o===null?1:clamp(.78+q[2]/620);g.globalAlpha=alpha*ease((F-p.d*1.3)*2)*depth*(P.petal?(p.rim?1:.48+.52*p.v**2):1);
+if(p.word){const s=P.pal[p.c][p.id],du=P.petal?.05:0,dv=P.petal?0:.04,h=P.f(Math.min(1,p.u+du),Math.min(1,p.v+dv),o),l=P.f(Math.max(-1,p.u-du),Math.max(0,p.v-dv),o);let an=Math.atan2(h[1]-l[1],h[0]-l[0]);if(an>1.5708)an-=Math.PI;if(an<-1.5708)an+=Math.PI;
+const z=Math.min(.52,27/s.width),cs=Math.cos(an)*z,sn=Math.sin(an)*z;g.setTransform(cs,sn,-sn,cs,X,Y);g.drawImage(s,-s.width/2,-13)}
+else{g.setTransform(1,0,0,1,0,0);g.fillStyle=P.cols[p.c];const r=(p.c===3?2.1:1.6)+(P.petal?.5:0);g.fillRect(X,Y,r,r)}}
+g.setTransform(1,0,0,1,0,0);g.globalAlpha=1}
+function drawRose(g,F){
+const grow=ease((F-2)/2.2),lg=ease((F-3.4)/2),b=clamp((F-4)/7);
+if(grow>0){const s={...stalk,pts:stalk.pts.filter(p=>p.v<=grow)};draw(g,s,null,1,99,1)}
+if(lg>0){for(const P of stalks)draw(g,P,null,lg,F-3.4+1,1);for(const P of leaves)draw(g,P,null,lg,F-3.4,1)}
+const list=[...petals3,...sepals].map(P=>{const o=P.sep?ease(b*2):ease((b-P.delay)/.58);return{P,o,d:P.f(0,.7,o)[2]+(P.sep?-25:0)}}).sort((p,q)=>p.d-q.d);
+for(const q of list)draw(g,q.P,q.o,q.P.sep?ease((F-1.6)/1.5):1,F,ease((F-1.5)/1.5))}
+const full=mk(720,1120);let cached=false,made=false;
+function burst(){}
+function scene(T){const F=T-7;if(F<0)return;
+if(F<11){cached=false;drawRose(x,F)}else{if(!cached){const g=full.getContext('2d');g.clearRect(0,0,720,1120);drawRose(g,11);cached=true}
+x.save();x.translate(360,900);x.rotate(Math.sin((F-11)*.8)*.005);x.drawImage(full,-360,-900);x.restore()}
+if(F>11.2){x.globalAlpha=ease((F-11.2)/1.5);x.textAlign='center';x.fillStyle='#ffd1dc';x.font='italic 29px "Cormorant Garamond",Baskerville,Georgia,serif';x.fillText('I love you ettogula',360,1000)}
+x.globalAlpha=1}
+function frame(now){const E=start===null?0:(now-start)/1000,h=E-OPENED;
+reading=h>=0&&h<hold;z=reading?ease(h/1.2)*ease((hold-h)/1.2):0;
+const T=h<0?E:reading?OPENED:E-hold+RESUME-OPENED;x.clearRect(0,0,720,1120);
+if(T<7)envelope(T,1-ease((T-6)/1));
+if(reading)readLetter(h,now);
+if(T>=6&&!made){burst();made=true}
+scene(T);
+x.textAlign='center';x.fillStyle='#f6e9e4';x.font='italic 30px Georgia,serif';
+if(start===null)x.fillText('Tap to open',360,980);
+if(T>20){x.globalAlpha=ease(T-20);x.fillText('Tap to read it again',360,1108);x.globalAlpha=1}
+requestAnimationFrame(frame)}
+function play(){note=paper();hold=Math.max(10,Math.min(18,5+message.length*.09));made=false;start=performance.now();window.lastT=start;startMusic()}
+c.onclick=()=>{const now=performance.now();if(start===null)return play();
+const E=(now-start)/1000,h=E-OPENED;
+if(h>1.2&&h<hold-1.2)start-=(hold-1.2-h)*1000;
+else if(E-hold+RESUME-OPENED>20)play()};
+requestAnimationFrame(frame);
+</script></body></html>
